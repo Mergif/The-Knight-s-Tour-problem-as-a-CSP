@@ -39,6 +39,8 @@ def run_solver(solver):
     print(f"Solution found: {'yes' if solution is not None else 'no'}")
     print(f"Execution time: {elapsed:.6f} seconds")
     print(f"Explored search nodes: {knight.explored_nodes}")
+    print("Time Complexity: O(8^N)")
+    print("Space Complexity: O(N)")
     if solution is not None:
         display_solution(solution)
     return solution, elapsed, knight.explored_nodes

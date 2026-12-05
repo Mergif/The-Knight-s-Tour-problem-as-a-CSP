@@ -26,7 +26,7 @@ class KnightTourGUI:
         self.root = root
         root.title("Knight's Tour")
         root.configure(bg="#f9c2dc")
-        root.minsize(600, 650)
+        root.minsize(650, 650)
 
         image = Image.open(ASSETS / "board.png").convert("RGBA")
         left, top, right, bottom = BOARD_AREA
@@ -57,18 +57,27 @@ class KnightTourGUI:
 
         controls = tk.Frame(root, bg="#f9c2dc")
         controls.pack(pady=(4, 12))
+        
         self.solve_button = tk.Button(controls, text="SOLVE", command=self.solve,
                                       bg=PINK, fg=BERRY, font=("TkFixedFont", 10, "bold"),
                                       padx=14, pady=8)
         self.solve_button.pack(side="left", padx=5)
+        
+        self.complexity_button = tk.Button(controls, text="COMPLEXITY", command=self.show_complexity,
+                                           bg="#ffb3d1", fg=BERRY, font=("TkFixedFont", 9, "bold"),
+                                           padx=14, pady=8)
+        self.complexity_button.pack(side="left", padx=5)
+
         self.play_button = tk.Button(controls, text="PAUSE", command=self.toggle_pause,
                                      bg=PINK, fg=BERRY, font=("TkFixedFont", 10, "bold"),
                                      padx=14, pady=8, state="disabled")
         self.play_button.pack(side="left", padx=5)
+        
         self.replay_button = tk.Button(controls, text="REPLAY", command=self.replay,
                                        bg=PINK, fg=BERRY, font=("TkFixedFont", 10, "bold"),
                                        padx=14, pady=8, state="disabled")
         self.replay_button.pack(side="left", padx=5)
+        
         root.protocol("WM_DELETE_WINDOW", self.close)
 
     def solve(self):
@@ -78,6 +87,7 @@ class KnightTourGUI:
         self.path = []
         self.step = 0
         self.solve_button.configure(state="disabled")
+        self.complexity_button.configure(state="disabled")
         self.status.set("Finding a tour…")
 
         def worker():
@@ -86,7 +96,7 @@ class KnightTourGUI:
             result = csp_backtracking(knight)
             elapsed = time.perf_counter() - started
             self.result_queue.put((result.assignment[:] if result else None,
-                                   elapsed, knight.explored_nodes))
+                                   elapsed, getattr(knight, 'explored_nodes', 0)))
 
         threading.Thread(target=worker, daemon=True).start()
         self.root.after(100, self.check_result)
@@ -99,6 +109,7 @@ class KnightTourGUI:
             return
         self.searching = False
         self.solve_button.configure(state="normal")
+        self.complexity_button.configure(state="normal")
         if solution is None:
             self.status.set("No tour found")
             return
@@ -110,6 +121,75 @@ class KnightTourGUI:
         self.replay_button.configure(state="normal")
         self.draw_board()
         self.advance()
+
+    # ==========================================
+    # COMPLEXITY DISPLAY (INSTANT, NO LONG WAIT)
+    # ==========================================
+    def show_complexity(self):
+        # 1. CREATE POPUP INSTANTLY
+        popup = tk.Toplevel(self.root)
+        popup.title("Complexity Analysis")
+        popup.configure(bg="#f9c2dc")
+        popup.geometry("600x340")
+        popup.resizable(False, False)
+        
+        popup.transient(self.root)
+        popup.lift()
+        popup.focus_force()
+
+        tk.Label(popup, text="Algorithm Complexity & Execution Time", bg=BERRY, fg="white",
+                 font=("TkFixedFont", 12, "bold"), pady=10).pack(fill="x")
+
+        # 2. RUN ONLY THE FAST ALGORITHM (Takes ~0.001 seconds)
+        time_w = 0.0
+        nodes_w = 0
+        try:
+            k_warn = Knight()
+            start_w = time.perf_counter()
+            csp_backtracking(k_warn)  # No max_nodes, uses the real function
+            time_w = time.perf_counter() - start_w
+            nodes_w = getattr(k_warn, 'explored_nodes', 0)
+            run_ok = True
+        except Exception as e:
+            run_ok = False
+            print("Complexity run failed:", e)
+
+        # 3. BUILD THE INFO DISPLAY
+        info = tk.Frame(popup, bg="#f9c2dc", pady=15)
+        info.pack(fill="both", expand=True, padx=20)
+
+        # --- Warnsdorff (MEASURED) ---
+        tk.Label(info, text="Warnsdorff (CSP Heuristic) - BEST", bg="#f9c2dc", fg=BERRY,
+                 font=("TkFixedFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        tk.Label(info, text="Theoretical Complexity:  O(N²)", bg="#f9c2dc", fg="black",
+                 font=("TkFixedFont", 10)).pack(anchor="w")
+                 
+        if run_ok:
+            tk.Label(info, text=f"Actual Execution Time:  {time_w:.5f} s", bg="#f9c2dc", fg="green",
+                     font=("TkFixedFont", 10, "bold")).pack(anchor="w")
+            tk.Label(info, text=f"Nodes Explored:  {nodes_w:,}", bg="#f9c2dc", fg="black",
+                     font=("TkFixedFont", 10)).pack(anchor="w")
+        else:
+            tk.Label(info, text="Actual Execution Time:  (Error during run)", bg="#f9c2dc", fg="red",
+                     font=("TkFixedFont", 10, "bold")).pack(anchor="w")
+
+        # Separator
+        tk.Frame(info, height=2, bg=BERRY).pack(fill="x", pady=15)
+
+        # --- Naive (NOT MEASURED, JUST EXPECTED) ---
+        tk.Label(info, text="Naive Backtracking", bg="#f9c2dc", fg=BERRY,
+                 font=("TkFixedFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        tk.Label(info, text="Theoretical Complexity:  O(8⁶⁴)", bg="#f9c2dc", fg="black",
+                 font=("TkFixedFont", 10)).pack(anchor="w")
+                 
+        # HERE IS THE HARDCODED EXPECTED TIME YOU ASKED FOR
+        tk.Label(info, text="Expected Execution Time:  Several Hours / Days", bg="#f9c2dc", fg="red",
+                 font=("TkFixedFont", 10, "bold")).pack(anchor="w")
+        tk.Label(info, text="(Not calculated to prevent app freeze)", bg="#f9c2dc", fg="gray",
+                 font=("TkFixedFont", 8, "italic")).pack(anchor="w")
+
+        tk.Button(popup, text="Close", command=popup.destroy, bg=PINK, fg=BERRY,
+                  font=("TkFixedFont", 9, "bold"), padx=15, pady=5).pack(pady=15)
 
     def draw_board(self):
         if not hasattr(self, "canvas") or not self.canvas.winfo_exists():
